@@ -22,6 +22,20 @@ def main():
             if line.strip():
                 x=json.loads(line);tags[str(x['project_id'])]=list(dict.fromkeys(str(t).strip() for t in x['tags'] if str(t).strip()))
     schema='''CREATE TABLE IF NOT EXISTS projects (id TEXT PRIMARY KEY, title TEXT NOT NULL, summary TEXT NOT NULL, description TEXT NOT NULL, team TEXT, challenge TEXT, country TEXT, location TEXT, team_url TEXT, project_link TEXT, demo_link TEXT);
+CREATE TABLE IF NOT EXISTS project_outcomes (
+    project_id TEXT NOT NULL,
+    stage TEXT NOT NULL,
+    award_name TEXT,
+    announced_at TEXT,
+    observed_at TEXT NOT NULL,
+    source_url TEXT,
+    PRIMARY KEY (project_id, stage),
+    FOREIGN KEY (project_id) REFERENCES projects(id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_project_outcomes_stage
+ON project_outcomes(stage, project_id);
+
 CREATE TABLE IF NOT EXISTS project_tags (project_id TEXT NOT NULL, tag TEXT NOT NULL COLLATE NOCASE, PRIMARY KEY(project_id,tag));
 CREATE INDEX IF NOT EXISTS tags_lookup ON project_tags(tag,project_id);
 CREATE INDEX IF NOT EXISTS projects_country ON projects(country);
@@ -36,6 +50,12 @@ CREATE VIRTUAL TABLE IF NOT EXISTS projects_fts USING fts5(title,summary,descrip
            FROM projects p LEFT JOIN teams t ON p.team_id=t.id ORDER BY p.id'''
     if a.limit>0:sql+=' LIMIT '+str(a.limit)
     cur=conn.execute(sql)
+    has_outcomes=conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='competition_outcomes'").fetchone()
+    outcomes={}
+    if has_outcomes:
+        for row in conn.execute('SELECT p.id,o.stage,o.award_name,o.announced_at,o.observed_at,o.source_url FROM competition_outcomes o JOIN projects p ON p.team_id=o.team_id'):
+            outcomes.setdefault(row[0],[]).append(tuple(row))
+    outcome_count=0
     count=0;files=[];buffer=[];tag_count=0
     def flush():
         if not buffer:return
@@ -46,11 +66,14 @@ CREATE VIRTUAL TABLE IF NOT EXISTS projects_fts USING fts5(title,summary,descrip
         pid=r['id']; vals=[pid,r['name'],r['summary'],r['details_text'],r['team'],r['challenge'],r['country'],r['location'],r['team_url'],r['project_link'],r['demo_link']]
         buffer.append('INSERT INTO projects(id,title,summary,description,team,challenge,country,location,team_url,project_link,demo_link) VALUES ('+','.join(q(x) for x in vals)+');')
         buffer.append('INSERT INTO projects_fts(rowid,title,summary,description) SELECT rowid,title,summary,description FROM projects WHERE id='+q(pid)+';')
+        for row in outcomes.get(pid,[]):
+            buffer.append('INSERT INTO project_outcomes(project_id,stage,award_name,announced_at,observed_at,source_url) VALUES ('+','.join('NULL' if x is None else q(x) for x in row)+');')
+            outcome_count+=1
         for tag in tags.get(pid,[]):
             buffer.append('INSERT OR IGNORE INTO project_tags(project_id,tag) VALUES ('+q(pid)+','+q(tag)+');');tag_count+=1
         count+=1
         if count%a.chunk_size==0:flush()
     flush()
-    (out/'manifest.json').write_text(json.dumps({'projects':count,'tag_assignments':tag_count,'files':files},indent=2),encoding='utf8')
-    print(json.dumps({'projects':count,'tag_assignments':tag_count,'sql_files':len(files),'out':str(out)},indent=2))
+    (out/'manifest.json').write_text(json.dumps({'projects':count,'tag_assignments':tag_count,'outcomes':outcome_count,'files':files},indent=2),encoding='utf8')
+    print(json.dumps({'projects':count,'tag_assignments':tag_count,'outcomes':outcome_count,'sql_files':len(files),'out':str(out)},indent=2))
 if __name__=='__main__':main()
