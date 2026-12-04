@@ -1,4 +1,6 @@
 
+const AWARDS = ['global_nominee', 'global_finalist', 'honorable_mention', 'global_winner'];
+
 const json = (data, status = 200) =>
   new Response(JSON.stringify(data), {
     status,
@@ -106,7 +108,7 @@ export default {
       // Precomputed global filter counts.
       // Requires the filter_counts table in D1.
       if (url.pathname === '/api/filters') {
-        const [challenges, countries, tags] = await Promise.all([
+        const [challenges, countries, tags, awards] = await Promise.all([
           env.DB.prepare(`
             SELECT value, n
             FROM filter_counts
@@ -129,13 +131,15 @@ export default {
             WHERE filter_type = 'tag'
             ORDER BY n DESC
             LIMIT 35
-          `).all()
+          `).all(),
+          env.DB.prepare(`SELECT stage value, COUNT(*) n FROM project_outcomes GROUP BY stage`).all()
         ]);
 
         return json({
           challenges: challenges.results,
           countries: countries.results,
-          tags: tags.results
+          tags: tags.results,
+          awards: AWARDS.map(value => ({value, n: awards.results.find(r => r.value === value)?.n || 0}))
         });
       }
 
@@ -151,6 +155,8 @@ export default {
         Math.max(1, Number.parseInt(url.searchParams.get('page') || '1', 10) || 1)
       );
 
+      const award = url.searchParams.get('award') || '';
+      if (award && !AWARDS.includes(award)) return json({error: 'Invalid award filter'}, 400);
       const pageSize = 12;
       const conditions = [];
       const params = [];
@@ -191,6 +197,11 @@ export default {
           )
         `);
         params.push(study);
+      }
+
+      if (award) {
+        conditions.push('EXISTS (SELECT 1 FROM project_outcomes po WHERE po.project_id=p.id AND po.stage=?)');
+        params.push(award);
       }
 
       const where = conditions.length
@@ -264,6 +275,11 @@ export default {
         ).results;
       }
 
+      const awardsById = Object.create(null);
+      if (ids.length) {
+        const rows = await env.DB.prepare(`SELECT project_id, stage, award_name, source_url FROM project_outcomes WHERE project_id IN (${ids.map(() => '?').join(',')})`).bind(...ids).all();
+        for (const r of rows.results) (awardsById[r.project_id] ??= []).push({stage:r.stage, award_name:r.award_name, source_url:r.source_url});
+      }
       const areasById = {};
 
       for (const r of areaRows) {
@@ -286,7 +302,8 @@ export default {
         results: result.results.map(x => ({
           ...x,
           tags: byId[x.id] || [],
-          study_areas: areasById[x.id] || []
+          study_areas: areasById[x.id] || [],
+          awards: awardsById[x.id] || []
         }))
       });
 
