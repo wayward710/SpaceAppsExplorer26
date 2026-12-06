@@ -4,3 +4,35 @@
 
 .award-badges{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}.award-badge{border:1px solid #8c7548;background:#30291c;color:#f2d99e;border-radius:6px;padding:4px 8px;font-size:12px;font-weight:650}footer a{color:#8ad6e8}
 @media(min-width:701px){.filters{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.detail-page{max-width:960px;padding-bottom:40px}.detail-page a{color:#8ad6e8}.detail-page article>h2{font-size:clamp(1.7rem,4vw,2.6rem);line-height:1.2}.archive-notice{color:#a8bdd2;font-size:13px;border-left:3px solid #496177;padding:10px 14px}.rich-description{line-height:1.7;overflow-wrap:anywhere}.rich-description img{display:block;max-width:100%;height:auto;margin:20px auto}.rich-description table{display:block;max-width:100%;overflow-x:auto;border-collapse:collapse}.rich-description td,.rich-description th{border:1px solid #496177;padding:8px}.rich-description h1,.rich-description h2{font-size:1.6rem}.rich-description h3{font-size:1.3rem}.rich-description pre{overflow:auto}.rich-description blockquote{border-left:3px solid #496177;padding-left:16px;margin-left:0}.rich-description code{white-space:pre-wrap}
+
+/* Archive policy and contact information */
+.archive-policy {
+  margin-top: 1.5rem;
+  padding-top: 1rem;
+  border-top: 1px solid rgba(128, 128, 128, 0.25);
+  max-width: 85ch;
+  line-height: 1.6;
+  text-align: left;
+}
+
+.archive-policy h3 {
+  font-size: 1rem;
+  margin: 1rem 0 0.5rem;
+}
+
+.archive-policy p {
+  margin: 0.5rem 0;
+}
+
+/* Wider, more readable archive policy */
+.archive-policy {
+  max-width: none;
+  width: 100%;
+  font-size: 0.9rem;
+  line-height: 1.65;
+}
+
+.archive-policy h3 {
+  font-size: 1.1rem;
+}

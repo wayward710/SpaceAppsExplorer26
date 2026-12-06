@@ -21,6 +21,7 @@ export default {
 
     const apiPaths = [
       '/api/search',
+      '/api/project',
       '/api/filters',
       '/api/map-config',
       '/api/map-points',
@@ -32,6 +33,14 @@ export default {
     }
 
     try {
+      if (url.pathname === '/api/project') {
+        const id = url.searchParams.get('id') || '';
+        if (!id || id.length > 128) return json({error:'Invalid project ID'},400);
+        const project = await env.DB.prepare(`SELECT p.id,p.title,p.summary,p.team,p.challenge,p.country,p.location,p.team_url,p.project_link,p.demo_link,d.description_html FROM projects p LEFT JOIN project_details d ON d.project_id=p.id WHERE p.id=?`).bind(id).first();
+        if (!project) return json({error:'Project not found'},404);
+        const awards = await env.DB.prepare('SELECT stage,award_name FROM project_outcomes WHERE project_id=?').bind(id).all();
+        return json({...project,awards:awards.results});
+      }
       if (url.pathname === '/api/map-config') {
         return json({
           key: env.GOOGLE_MAPS_BROWSER_KEY || ''
